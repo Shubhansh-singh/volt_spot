@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoltSpot — EV Charging</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <!-- SQL.js — SQLite compiled to WebAssembly, runs entirely in the browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">
+    <span class="logo-bolt">⚡</span>
+    VoltSpot
+  </div>
+
+  <nav style="position:absolute;left:50%;transform:translateX(-50%)">
+    <a href="#" class="active">Map</a>
+    <a href="#" onclick="openBookingsModal();return false;">My Bookings</a>
+  </nav>
+
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+    <button
+      class="btn-secondary"
+      onclick="openProfileModal()"
+      style="background:none;border:1px solid var(--border);color:var(--text);padding:6px 18px;
+             font-family:'Syne',sans-serif;font-weight:700;font-size:11px;letter-spacing:1px;
+             cursor:pointer;text-transform:uppercase;transition:all 0.2s;width:100%;"
+      onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'"
+      onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text)'"
+    >👤 My Profile</button>
+    <button class="btn-primary" onclick="openModal(null, true)" style="width:100%">+ Reserve Spot</button>
+  </div>
+</header>
+
+<main>
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">
+        <span class="live-dot"></span>Nearby Stations
+      </div>
+
+      <!-- Location search -->
+      <div class="search-bar">
+        <div class="search-inner">
+          <span class="search-icon">⌕</span>
+          <input
+            type="text"
+            id="locationInput"
+            placeholder="Enter city or area..."
+            onkeydown="if(event.key==='Enter'){handleLocationSearch();}"
+          >
+        </div>
+        <button class="btn-small" onclick="handleLocationSearch()">Set</button>
+      </div>
+
+      <!-- Name filter -->
+      <div class="search-bar" style="margin-top:6px">
+        <div class="search-inner">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            id="nameFilterInput"
+            placeholder="Filter by station name..."
+            oninput="filterStations(this.value)"
+          >
+        </div>
+      </div>
+
+      <div class="filters">
+        <button class="filter-chip active" onclick="setFilter('all', this)">All</button>
+        <button class="filter-chip" onclick="setFilter('available', this)">Available</button>
+        <button class="filter-chip" onclick="setFilter('fast', this)">Fast Charge</button>
+      </div>
+    </div>
+
+    <div class="station-list" id="stationList">
+      <!-- Populated by JS -->
+    </div>
+  </aside>
+
+  <!-- ── MAP ── -->
+  <div class="map-area">
+    <div class="map-canvas" id="mapCanvas">
+      <!-- Fake roads -->
+      <div class="road h" style="top:20%"></div>
+      <div class="road h" style="top:45%"></div>
+      <div class="road h" style="top:70%"></div>
+      <div class="road v" style="left:25%"></div>
+      <div class="road v" style="left:55%"></div>
+      <div class="road v" style="left:80%"></div>
+    </div>
+
+    <div class="map-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Available</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--warn)"></div>Busy</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--danger)"></div>Full</div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat"><div class="stat-val" id="statAvail">—</div><div class="stat-label">Available Plugs</div></div>
+      <div class="stat"><div class="stat-val" id="statStations">—</div><div class="stat-label">Total Stations</div></div>
+      <div class="stat"><div class="stat-val" id="statActive">—</div><div class="stat-label">Active Sessions</div></div>
+      <div class="stat"><div class="stat-val" id="statKwh">—</div><div class="stat-label">kWh Delivered Today</div></div>
+    </div>
+  </div>
+</main>
+
+<!-- ── BOOKING MODAL ── -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modalTitle">Book a Charging Slot</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px" id="modalSubtitle">Reserve your charging session</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ── BOOKINGS LIST MODAL ── -->
+<div class="modal-overlay" id="bookingsOverlay" onclick="closeBookingsModal(event)">
+  <div class="modal" style="width:560px;max-height:85vh">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">My Bookings</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Your reserved charging sessions</div>
+      </div>
+      <button class="modal-close" onclick="closeBookingsModal()">✕</button>
+    </div>
+    <div class="modal-body" id="bookingsList" style="padding:20px;overflow-y:auto;max-height:calc(85vh - 80px)">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ── PROFILE MODAL ── -->
+<div class="modal-overlay" id="profileOverlay" onclick="closeProfileModal(event)">
+  <div class="modal" id="profileModal" style="width:440px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">My Profile</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Your personal details</div>
+      </div>
+      <button class="modal-close" onclick="closeProfileModal()">✕</button>
+    </div>
+    <div class="modal-body" id="profileBody">
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:28px;padding:16px;
+                  background:var(--surface2);border:1px solid var(--border)">
+        <div
+          id="avatarCircle"
+          style="width:56px;height:56px;border-radius:50%;background:rgba(0,255,136,0.12);
+                 border:2px solid var(--accent);display:flex;align-items:center;
+                 justify-content:center;font-size:22px;flex-shrink:0"
+        >👤</div>
+        <div>
+          <div id="profileDisplayName" style="font-family:'Syne',sans-serif;font-weight:700;font-size:16px">Guest User</div>
+          <div id="profileDisplayEmail" style="font-size:11px;color:var(--muted);margin-top:3px">Not set</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-control" id="profileName" placeholder="e.g. Rahul Sharma" oninput="liveUpdateProfile()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" id="profileEmail" placeholder="e.g. rahul@email.com" oninput="liveUpdateProfile()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contact Number</label>
+        <div style="display:flex;gap:8px">
+          <div style="background:var(--surface2);border:1px solid var(--border);padding:12px 14px;
+                      font-size:13px;color:var(--muted);white-space:nowrap">🇮🇳 +91</div>
+          <input type="tel" class="form-control" id="profilePhone"
+                 placeholder="e.g. 98765 43210" maxlength="10" style="flex:1">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">City</label>
+        <input type="text" class="form-control" id="profileCity" value="Mumbai" placeholder="Your city">
+      </div>
+
+      <div id="profileMsg"
+           style="display:none;background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.2);
+                  padding:12px 16px;font-size:12px;color:var(--accent);margin-bottom:16px;text-align:center">
+        ✓ Profile saved successfully!
+      </div>
+
+      <button class="btn-primary" style="width:100%;padding:14px;font-size:13px" onclick="saveProfile()">
+        Save Profile
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Database layer must load before app logic -->
+<script src="db.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
